@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quản Lý Hương Linh</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-storage-compat.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap');
+
+:root{
+  --bg:#F6F1E4;
+  --bg-deep:#0F1C33;
+  --bg-deep-2:#182b4d;
+  --ink:#2A2620;
+  --ink-soft:#6b6455;
+  --gold:#C7A438;
+  --gold-soft:#E4CD84;
+  --maroon:#7B2E2E;
+  --surface:#FFFDF7;
+  --line:rgba(42,38,32,0.14);
+  --line-light:rgba(228,205,132,0.28);
+  --shadow:0 18px 40px -18px rgba(20,16,8,0.35);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:'Be Vietnam Pro', sans-serif;
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+#app{min-height:100vh;position:relative;}
+h1,h2,h3,.serif{font-family:'Noto Serif', serif;}
+button{font-family:inherit;cursor:pointer;}
+input,textarea,select{font-family:inherit;}
+::selection{background:var(--gold-soft);}
+
+/* ---------- utility watermark: divine eye ---------- */
+.eye-mark{opacity:0.07;pointer-events:none;position:absolute;}
+.eye-svg path,.eye-svg circle,.eye-svg line{stroke:var(--maroon);fill:none;stroke-width:1.1;}
+
+/* ---------- Layout shells ---------- */
+.screen{min-height:100vh;display:flex;flex-direction:column;}
+.deep{background:#FFFFFF;color:var(--maroon);}
+
+/* ---------- Lookup (kiosk) screen ---------- */
+.lookup-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:32px 20px;position:relative;overflow:hidden;}
+.lookup-card{position:relative;z-index:2;width:100%;max-width:460px;text-align:center;}
+.lookup-eyebrow{letter-spacing:0.28em;text-transform:uppercase;font-size:12.5px;color:var(--maroon);margin-top:14px;font-weight:500;}
+.lookup-title{font-size:clamp(32px,5.4vw,48px);font-weight:700;margin:0 0 6px;color:var(--maroon);}
+.lookup-sub{font-size:14px;color:var(--ink-soft);margin:18px 0 34px;line-height:1.6;}
+.card-input-row{display:flex;gap:10px;margin-bottom:14px;}
+.card-input{
+  flex:1;background:var(--surface);border:1.5px solid var(--line);
+  color:var(--maroon);padding:16px 18px;border-radius:10px;font-size:20px;letter-spacing:0.08em;
+  text-align:center;font-family:'Noto Serif',serif;text-transform:uppercase;
+}
+.card-input::placeholder{color:#b7ab99;letter-spacing:0.05em;font-family:'Be Vietnam Pro',sans-serif;text-transform:none;font-size:14px;}
+.card-input:focus{outline:none;border-color:var(--maroon);background:#fff;}
+.btn-primary{
+  background:linear-gradient(180deg,#9E3232,var(--maroon));
+  color:#FFF6EC;border:none;padding:16px 22px;border-radius:10px;font-weight:600;font-size:15px;
+  letter-spacing:0.02em;transition:transform .15s ease, box-shadow .15s ease;
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 10px 22px -8px rgba(123,46,46,0.45);}
+.btn-primary:active{transform:translateY(0);}
+.lookup-error{color:#B3261E;font-size:13px;margin-top:14px;min-height:18px;font-weight:500;}
+.admin-link{
+  position:absolute;bottom:22px;right:26px;font-size:12px;color:var(--ink-soft);letter-spacing:0.06em;
+  text-decoration:none;border-bottom:1px dotted var(--line);padding-bottom:2px;background:none;border-top:none;border-left:none;border-right:none;
+}
+.admin-link:hover{color:var(--maroon);}
+
+/* ---------- Menu screen (after lookup) ---------- */
+.menu-header{padding:38px 26px 18px;text-align:center;position:relative;z-index:2;}
+.menu-name{font-size:clamp(26px,4vw,36px);color:var(--maroon);margin:6px 0 2px;}
+.menu-thanhdanh{color:var(--maroon);opacity:0.75;font-size:14px;letter-spacing:0.05em;}
+.menu-dates{color:var(--ink-soft);font-size:12.5px;margin-top:10px;letter-spacing:0.02em;}
+.menu-avatar{
+  width:120px;height:120px;border-radius:50%;object-fit:cover;margin:0 auto 14px;
+  border:3px solid var(--maroon);box-shadow:0 0 0 6px rgba(123,46,46,0.1);
+}
+.menu-grid{
+  flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:16px;padding:10px 26px 40px;max-width:760px;margin:0 auto;width:100%;position:relative;z-index:2;
+}
+.menu-tile{
+  background:var(--surface);border:1px solid var(--line);border-radius:14px;
+  padding:26px 18px;text-align:center;color:var(--maroon);transition:all .18s ease;box-shadow:var(--shadow);
+}
+.menu-tile:hover{background:#FFF3EE;border-color:var(--maroon);transform:translateY(-2px);}
+.menu-tile-icon{font-size:26px;margin-bottom:10px;display:block;}
+.menu-tile-label{font-size:13.5px;font-weight:500;letter-spacing:0.01em;}
+.menu-back{
+  margin:0 auto 30px;display:block;background:none;border:1px solid var(--line);
+  color:var(--ink-soft);padding:10px 24px;border-radius:999px;font-size:13px;position:relative;z-index:2;
+}
+.menu-back:hover{border-color:var(--maroon);color:var(--maroon);}
+
+/* ---------- Fullscreen photo view ---------- */
+.photo-screen{min-height:100vh;background:#FFFFFF;display:flex;flex-direction:column;position:relative;}
+.photo-frame{flex:1;display:flex;align-items:center;justify-content:center;padding:3vh 3vw;position:relative;}
+.photo-frame img{max-width:94vw;max-height:82vh;object-fit:contain;border-radius:6px;box-shadow:0 20px 60px -20px rgba(90,30,30,0.35);}
+.photo-caption{text-align:center;padding-bottom:22px;color:var(--maroon);}
+.photo-caption .nm{font-size:clamp(20px,3vw,28px);}
+.photo-caption .td{color:var(--maroon);opacity:0.75;font-size:13px;margin-top:4px;}
+.close-btn{
+  position:absolute;top:20px;right:20px;background:rgba(123,46,46,0.06);border:1px solid rgba(123,46,46,0.25);
+  color:var(--maroon);width:40px;height:40px;border-radius:50%;font-size:18px;display:flex;align-items:center;justify-content:center;z-index:5;
+}
+.close-btn:hover{background:rgba(123,46,46,0.15);border-color:var(--maroon);}
+.no-photo{color:var(--ink-soft);font-size:14px;text-align:center;}
+
+/* ---------- Info view ---------- */
+.info-screen{padding:60px 24px;max-width:640px;margin:0 auto;flex:1;position:relative;z-index:2;}
+.info-table{width:100%;border-collapse:collapse;margin-top:26px;}
+.info-table tr{border-bottom:1px solid var(--line);}
+.info-table td{padding:16px 6px;vertical-align:top;}
+.info-table td:first-child{color:var(--ink-soft);font-size:12.5px;letter-spacing:0.04em;text-transform:uppercase;width:42%;padding-right:14px;}
+.info-table td:last-child{color:var(--maroon);font-size:16px;font-family:'Noto Serif',serif;}
+
+/* ---------- Schedule (document) view ---------- */
+.sched-screen{padding:44px 20px;flex:1;display:flex;flex-direction:column;align-items:center;position:relative;z-index:2;}
+.sched-doc{max-width:96vw;max-height:76vh;border-radius:8px;box-shadow:var(--shadow);border:1px solid var(--line);}
+.sched-doc img{max-width:96vw;max-height:76vh;object-fit:contain;border-radius:8px;background:#fff;}
+.sched-doc iframe{width:min(90vw,860px);height:76vh;border:none;border-radius:8px;background:#fff;}
+.sched-empty{color:var(--ink-soft);text-align:center;padding:60px 20px;font-size:14px;}
+.sched-open-link{display:inline-block;margin-top:16px;color:var(--maroon);font-size:13.5px;font-weight:500;text-decoration:none;border-bottom:1px solid var(--maroon);padding-bottom:2px;}
+.sched-open-link:hover{opacity:0.75;}
+
+/* ---------- Admin ---------- */
+.admin-shell{background:var(--bg);min-height:100vh;padding:0;}
+.admin-top{
+  display:flex;align-items:center;justify-content:space-between;padding:22px 30px;
+  border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:10;
+}
+.admin-top h1{font-size:20px;margin:0;font-weight:600;}
+.admin-top .tag{font-size:11px;color:var(--ink-soft);letter-spacing:0.06em;text-transform:uppercase;margin-top:2px;}
+.fallback-banner{background:#fbeecb;border-bottom:1px solid #e3c987;color:#6b4d0e;font-size:13px;padding:10px 30px;text-align:center;}
+.ok-banner{background:#e9f5ec;border-bottom:1px solid #b7dfc2;color:#1f6b39;font-size:13px;padding:10px 30px;text-align:center;}
+.link-btn{background:none;border:1px solid var(--line);color:var(--ink-soft);padding:9px 16px;border-radius:8px;font-size:13px;}
+.link-btn:hover{border-color:var(--gold);color:var(--ink);}
+.admin-body{max-width:960px;margin:0 auto;padding:28px 24px 80px;}
+.toolbar{display:flex;gap:12px;margin-bottom:22px;flex-wrap:wrap;align-items:center;}
+.search-input{flex:1;min-width:200px;padding:12px 16px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:14px;}
+.search-input:focus{outline:none;border-color:var(--gold);}
+.btn-add{background:var(--maroon);color:#fff;border:none;padding:12px 20px;border-radius:9px;font-size:14px;font-weight:500;}
+.btn-add:hover{background:#61a0a0;background:#652525;}
+.record-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;}
+.record-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;
+  display:flex;gap:14px;align-items:flex-start;transition:box-shadow .15s ease,border-color .15s ease;
+}
+.record-card:hover{border-color:var(--gold);box-shadow:var(--shadow);}
+.record-thumb{width:56px;height:56px;border-radius:50%;object-fit:cover;background:var(--bg);flex-shrink:0;border:1px solid var(--line);}
+.record-info{flex:1;min-width:0;}
+.record-info .nm{font-family:'Noto Serif',serif;font-size:16px;margin-bottom:2px;}
+.record-info .cd{font-size:11.5px;color:var(--gold);letter-spacing:0.05em;background:rgba(199,164,56,0.12);display:inline-block;padding:2px 8px;border-radius:5px;margin-bottom:5px;}
+.record-info .td{font-size:12.5px;color:var(--ink-soft);}
+.record-actions{display:flex;gap:6px;margin-top:8px;}
+.mini-btn{background:none;border:1px solid var(--line);border-radius:6px;font-size:11.5px;padding:5px 9px;color:var(--ink-soft);}
+.mini-btn:hover{border-color:var(--gold);color:var(--ink);}
+.mini-btn.danger:hover{border-color:var(--maroon);color:var(--maroon);}
+.empty-state{text-align:center;padding:70px 20px;color:var(--ink-soft);}
+.empty-state .big{font-size:38px;margin-bottom:10px;}
+
+/* ---------- Form ---------- */
+.form-wrap{max-width:640px;margin:0 auto;padding:30px 24px 90px;}
+.field{margin-bottom:20px;}
+.field label{display:block;font-size:12.5px;color:var(--ink-soft);letter-spacing:0.04em;text-transform:uppercase;margin-bottom:7px;}
+.field input[type=text],.field input[type=date],.field select{
+  width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:15px;
+}
+.field input:focus,.field select:focus{outline:none;border-color:var(--gold);}
+.field-hint{font-size:11.5px;color:#9a927c;margin-top:5px;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media (max-width:520px){.two-col{grid-template-columns:1fr;}}
+.upload-box{
+  border:1.5px dashed var(--line);border-radius:10px;padding:18px;text-align:center;background:var(--surface);
+  position:relative;cursor:pointer;transition:border-color .15s ease;
+}
+.upload-box:hover{border-color:var(--gold);}
+.upload-box input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+.upload-box .up-txt{font-size:13px;color:var(--ink-soft);}
+.upload-preview{margin-top:10px;display:flex;align-items:center;gap:10px;justify-content:center;}
+.upload-preview img{width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--line);}
+.upload-preview .doc-chip{font-size:12px;background:var(--bg);padding:6px 10px;border-radius:6px;}
+.remove-file{background:none;border:none;color:var(--maroon);font-size:12px;text-decoration:underline;}
+.form-actions{display:flex;gap:10px;margin-top:28px;position:sticky;bottom:0;background:linear-gradient(0deg,var(--bg) 60%,transparent);padding-top:14px;}
+.btn-save{background:var(--maroon);color:#fff;border:none;padding:13px 26px;border-radius:9px;font-weight:600;font-size:14.5px;}
+.btn-cancel{background:none;border:1px solid var(--line);padding:13px 22px;border-radius:9px;color:var(--ink-soft);font-size:14.5px;}
+.field-error{border-color:var(--maroon) !important;}
+.err-text{color:var(--maroon);font-size:12px;margin-top:5px;}
+
+/* card / seal preview */
+.seal-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px;background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:24px;}
+.seal-code{font-family:'Noto Serif',serif;font-size:20px;letter-spacing:0.08em;color:var(--maroon);}
+.seal-name{font-size:13px;color:var(--ink-soft);}
+#qr-box{background:#fff;padding:10px;border-radius:8px;}
+.print-btn{margin-top:6px;}
+
+@media print{
+  body *{visibility:hidden;}
+  #print-card,#print-card *{visibility:visible;}
+  #print-card{position:fixed;top:20px;left:20px;}
+}
+#print-card{display:none;}
+#print-card.show{
+  display:block;width:340px;border:1px solid #333;border-radius:14px;padding:22px;text-align:center;font-family:'Noto Serif',serif;
+}
+
+/* ---------- Slideshow (Màn Hình Chính) ---------- */
+.btn-secondary{
+  width:100%;margin-top:14px;background:var(--surface);border:1.5px solid var(--line);
+  color:var(--maroon);padding:15px 20px;border-radius:10px;font-size:14px;font-weight:600;letter-spacing:0.01em;
+  transition:all .15s ease;
+}
+.btn-secondary:hover{background:#FFF3EE;border-color:var(--maroon);}
+.slide-screen{position:fixed;inset:0;background:#000;overflow:hidden;z-index:50;cursor:none;}
+.slide-img.layer{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  opacity:0;transition:opacity 1.4s ease;background:#000;
+}
+.slide-img.layer.visible{opacity:1;z-index:2;}
+.slide-caption{
+  position:absolute;left:0;right:0;bottom:0;padding:32px 20px 40px;text-align:center;z-index:5;
+  background:linear-gradient(0deg,rgba(0,0,0,0.75),transparent);color:#F3ECD8;
+}
+.slide-caption .nm{font-size:clamp(20px,3.4vw,32px);}
+.slide-caption .td{color:var(--gold-soft);font-size:13px;margin-top:4px;}
+.slide-progress{position:absolute;top:20px;right:26px;color:rgba(255,255,255,0.5);font-size:12px;letter-spacing:0.05em;z-index:5;}
+.slide-hint{position:absolute;top:20px;left:26px;color:rgba(255,255,255,0.4);font-size:11.5px;letter-spacing:0.03em;z-index:5;}
+
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.toast{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#F6F1E4;
+  padding:14px 20px;border-radius:9px;font-size:13.5px;z-index:100;opacity:0;transition:opacity .25s ease;pointer-events:none;
+  max-width:min(92vw,480px);line-height:1.5;text-align:left;box-shadow:0 12px 30px -10px rgba(0,0,0,0.45);
+}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="print-card"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   CẤU HÌNH FIREBASE
+   ------------------------------------------------------------
+   Vào https://console.firebase.google.com → Tạo dự án (miễn phí)
+   → Bật "Firestore Database" và "Storage" → vào Project settings
+   → Your apps → Web app (</>) → sao chép đoạn firebaseConfig và
+   DÁN ĐÈ vào bên dưới. Nếu chưa cấu hình, phần mềm vẫn chạy được
+   nhưng chỉ lưu tạm trong phiên làm việc (không lưu vĩnh viễn).
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "DÁN_API_KEY_CỦA_BẠN",
+  authDomain: "DÁN_authDomain_CỦA_BẠN",
+  projectId: "DÁN_projectId_CỦA_BẠN",
+  storageBucket: "DÁN_storageBucket_CỦA_BẠN",
+  messagingSenderId: "DÁN_messagingSenderId_CỦA_BẠN",
+  appId: "DÁN_appId_CỦA_BẠN"
+};
+
+// Đổi mật khẩu này trước khi công bố website — đây chỉ là rào chắn nhẹ
+// (không phải bảo mật thật sự) để người lạ không lỡ tay vào trang quản lý.
+const ADMIN_PASSCODE = "doimatkhaunay123";
+
+let firebaseEnabled = false;
+let db = null;
+let storageBucket = null;
+try{
+  if(firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith('DÁN_') && window.firebase){
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    storageBucket = firebase.storage();
+    firebaseEnabled = true;
+  }
+}catch(e){
+  console.error('Firebase init lỗi:', e);
+  firebaseEnabled = false;
+}
+const RECORDS_COLLECTION = 'huong_linh';
+let adminUnlocked = false;
+
+/* ============================================================
+   SỔ BỘ HƯƠNG LINH — dữ liệu dùng chung (shared storage)
+   ============================================================ */
+const INDEX_KEY = 'hl-index';
+let state = {
+  screen: 'lookup',   // lookup | menu | photo | info | sched | admin-list | admin-form
+  scheduleType: null, // cuu | tieu | dai
+  current: null,
+  editingId: null,
+  records: [],
+  loading: false,
+  error: '',
+  formErrors: {},
+  draft: null
+};
+
+const app = document.getElementById('app');
+const toastEl = document.getElementById('toast');
+
+let toastTimer = null;
+function showToast(msg){
+  clearTimeout(toastTimer);
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  const duration = Math.min(7000, Math.max(2200, msg.length * 55));
+  toastTimer = setTimeout(()=>toastEl.classList.remove('show'), duration);
+}
+
+function esc(s){
+  if(s===undefined||s===null) return '';
+  return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ---------------- storage helpers ----------------
+   Ưu tiên Firestore (đã cấu hình ở firebaseConfig) để dữ liệu dùng chung
+   được trên nhiều máy/điện thoại và lưu vĩnh viễn. Nếu chưa cấu hình
+   Firebase, tự động lùi về window.storage (trong Claude) hoặc bộ nhớ
+   tạm của phiên làm việc, đồng thời báo cho người dùng biết. */
+let usingFallback = false;
+const memoryDB = {};
+
+async function storageGet(key){
+  if(window.storage){
+    try{
+      const r = await window.storage.get(key, true);
+      return r ? r.value : null;
+    }catch(e){
+      return null;
+    }
+  }
+  usingFallback = true;
+  return Object.prototype.hasOwnProperty.call(memoryDB, key) ? memoryDB[key] : null;
+}
+async function storageSet(key, value){
+  if(window.storage){
+    const r = await window.storage.set(key, value, true);
+    if(!r) throw new Error('Không thể lưu (storage.set không phản hồi). Vui lòng thử lại.');
+    return r;
+  }
+  usingFallback = true;
+  memoryDB[key] = value;
+  return true;
+}
+async function storageDelete(key){
+  if(window.storage){
+    try{ await window.storage.delete(key, true); }catch(e){ /* không tồn tại thì bỏ qua */ }
+    return;
+  }
+  usingFallback = true;
+  delete memoryDB[key];
+}
+
+async function getIndex(){
+  const v = await storageGet(INDEX_KEY);
+  try{ return v ? JSON.parse(v) : []; }catch(e){ return []; }
+}
+async function setIndex(list){
+  await storageSet(INDEX_KEY, JSON.stringify(list));
+}
+
+async function getRecord(cardId){
+  const id = cardId.toUpperCase();
+  if(firebaseEnabled){
+    try{
+      const doc = await db.collection(RECORDS_COLLECTION).doc(id).get();
+      return doc.exists ? doc.data() : null;
+    }catch(e){
+      console.error('Firestore getRecord lỗi:', e);
+      throw new Error('Không đọc được dữ liệu từ Firebase: ' + (e.message||e));
+    }
+  }
+  const v = await storageGet('hl-rec:'+id);
+  try{ return v ? JSON.parse(v) : null; }catch(e){ return null; }
+}
+async function setRecord(cardId, data){
+  const id = cardId.toUpperCase();
+  if(firebaseEnabled){
+    try{
+      await db.collection(RECORDS_COLLECTION).doc(id).set(data);
+      return;
+    }catch(e){
+      console.error('Firestore setRecord lỗi:', e);
+      throw new Error('Không lưu được lên Firebase: ' + (e.message||e));
+    }
+  }
+  await storageSet('hl-rec:'+id, JSON.stringify(data));
+}
+async function deleteRecordKey(cardId){
+  const id = cardId.toUpperCase();
+  if(firebaseEnabled){
+    try{ await db.collection(RECORDS_COLLECTION).doc(id).delete(); return; }
+    catch(e){ console.error('Firestore delete lỗi:', e); throw new Error('Không xóa được trên Firebase: ' + (e.message||e)); }
+  }
+  await storageDelete('hl-rec:'+id);
+}
+async function loadAllRecords(){
+  if(firebaseEnabled){
+    try{
+      const snap = await db.collection(RECORDS_COLLECTION).get();
+      return snap.docs.map(d=>d.data());
+    }catch(e){
+      console.error('Firestore loadAllRecords lỗi:', e);
+      showToast('Không tải được danh sách từ Firebase: ' + (e.message||e));
+      return [];
+    }
+  }
+  const idx = await getIndex();
+  const out = [];
+  for(const id of idx){
+    const rec = await getRecord(id);
+    if(rec) out.push(rec);
+  }
+  return out;
+}
+
+function genCardId(){
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = 'HL-';
+  for(let i=0;i<5;i++) s += chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+
+/* ---------------- upload file lên Firebase Storage (khi đã cấu hình) ---------------- */
+function dataUrlToBlob(dataUrl){
+  const [header, base64] = dataUrl.split(',');
+  const m = header.match(/data:(.*?);base64/);
+  const mime = m ? m[1] : 'application/octet-stream';
+  const byteString = atob(base64);
+  const arr = new Uint8Array(byteString.length);
+  for(let i=0;i<byteString.length;i++) arr[i] = byteString.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+async function uploadDataUrlToStorage(dataUrl, path){
+  const blob = dataUrlToBlob(dataUrl);
+  const ref = storageBucket.ref(path);
+  await ref.put(blob);
+  return await ref.getDownloadURL();
+}
+
+/* ---------------- image compression ---------------- */
+function readFileAsDataURL(file){
+  return new Promise((res,rej)=>{
+    const r = new FileReader();
+    r.onload = ()=>res(r.result);
+    r.onerror = ()=>rej(new Error('Không đọc được tệp — tệp có thể bị hỏng.'));
+    r.readAsDataURL(file);
+  });
+}
+function isHeic(file){
+  const t = (file.type||'').toLowerCase();
+  const n = (file.name||'').toLowerCase();
+  return t.includes('heic') || t.includes('heif') || n.endsWith('.heic') || n.endsWith('.heif');
+}
+function compressImage(file, maxDim, quality){
+  return new Promise((res,rej)=>{
+    // Đọc qua FileReader (data URL) thay vì blob URL — ổn định hơn trong môi trường sandbox
+    const reader = new FileReader();
+    reader.onerror = ()=> rej(new Error('Không đọc được tệp — tệp có thể bị hỏng.'));
+    reader.onload = ()=>{
+      const img = new Image();
+      img.onload = ()=>{
+        let w = img.width, h = img.height;
+        if(!w || !h){ rej(new Error('Ảnh không hợp lệ: không đọc được kích thước ảnh.')); return; }
+        if(w>h && w>maxDim){ h = Math.round(h*maxDim/w); w = maxDim; }
+        else if(h>=w && h>maxDim){ w = Math.round(w*maxDim/h); h = maxDim; }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0,0,w,h);
+        ctx.drawImage(img,0,0,w,h);
+        try{
+          res(canvas.toDataURL('image/jpeg', quality));
+        }catch(e){
+          rej(new Error('Không thể xử lý ảnh này (có thể do định dạng đặc biệt).'));
+        }
+      };
+      img.onerror = ()=>{
+        rej(new Error(isHeic(file)
+          ? 'Trình duyệt này không đọc được ảnh định dạng HEIC/HEIF (thường gặp ở ảnh chụp từ iPhone). Vui lòng đổi ảnh sang JPG hoặc PNG rồi tải lại (trên iPhone: mở ảnh → Chia sẻ → Sao chép dạng ảnh JPEG, hoặc vào Cài đặt > Máy ảnh > Định dạng, chọn "Tương thích tối đa").'
+          : 'Ảnh không hợp lệ hoặc định dạng chưa được hỗ trợ. Vui lòng dùng ảnh JPG hoặc PNG.'));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+/* ---------------- PDF → ảnh (thay vì nhúng PDF trực tiếp, vốn hay bị chặn trong khung sandbox) ---------------- */
+if(window.pdfjsLib){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+}
+async function pdfToImages(file, maxDim, quality, maxPages){
+  if(!window.pdfjsLib) throw new Error('Không tải được công cụ đọc PDF (mất kết nối mạng?). Vui lòng thử lại.');
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const pageCount = Math.min(pdf.numPages, maxPages || 20);
+  const images = [];
+  for(let i=1;i<=pageCount;i++){
+    const page = await pdf.getPage(i);
+    const base = page.getViewport({ scale: 1 });
+    const scale = Math.min(3, maxDim / Math.max(base.width, base.height));
+    const viewport = page.getViewport({ scale: Math.max(scale, 0.5) });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    const ctx = canvas.getContext('2d');
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    images.push(canvas.toDataURL('image/jpeg', quality));
+  }
+  return images;
+}
+
+async function handleUpload(file, isPhoto, cardId){
+  if(!file) return null;
+  if(isHeic(file)){
+    throw new Error('Trình duyệt này không đọc được ảnh định dạng HEIC/HEIF (thường gặp ở ảnh chụp từ iPhone). Vui lòng đổi ảnh sang JPG hoặc PNG rồi tải lại.');
+  }
+  const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp)$/i.test(file.name||'');
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name||'');
+  const folder = (cardId || 'tam').toUpperCase();
+
+  if(isImage){
+    if(file.size > 25*1024*1024) throw new Error('Ảnh quá lớn (trên 25MB). Vui lòng chọn ảnh nhỏ hơn.');
+    const dataUrl = await compressImage(file, isPhoto?1600:1400, isPhoto?0.86:0.82);
+    if(firebaseEnabled){
+      const path = `hl/${folder}/${isPhoto?'photo':'file'}-${Date.now()}.jpg`;
+      const url = await uploadDataUrlToStorage(dataUrl, path);
+      return { mime:'image/jpeg', data: url, name: file.name };
+    }
+    return { mime:'image/jpeg', data: dataUrl, name: file.name };
+  } else if(isPdf){
+    if(file.size > 15*1024*1024) throw new Error('Tệp PDF quá lớn (giới hạn 15MB).');
+    let images;
+    try{
+      images = await pdfToImages(file, isPhoto?1600:1500, 0.82, 20);
+    }catch(e){
+      throw new Error('Không đọc được tệp PDF này. Tệp có thể bị hỏng, được bảo vệ bằng mật khẩu, hoặc là bản scan quá đặc biệt. Vui lòng thử chụp/scan lại thành ảnh JPG hoặc PNG rồi tải lên.');
+    }
+    if(!images.length) throw new Error('Không tìm thấy trang nào trong tệp PDF.');
+    if(firebaseEnabled){
+      const urls = [];
+      for(let i=0;i<images.length;i++){
+        const path = `hl/${folder}/pdfpage-${Date.now()}-${i}.jpg`;
+        urls.push(await uploadDataUrlToStorage(images[i], path));
+      }
+      return { mime:'image/jpeg-pages', pages: urls, name: file.name };
+    }
+    return { mime:'image/jpeg-pages', pages: images, name: file.name };
+  } else {
+    throw new Error('Chỉ hỗ trợ ảnh (JPG, PNG) hoặc PDF. Định dạng tệp vừa chọn chưa được hỗ trợ.');
+  }
+}
+
+/* ---------------- render root ---------------- */
+function render(){
+  if(state.screen === 'lookup') return renderLookup();
+  if(state.screen === 'menu') return renderMenu();
+  if(state.screen === 'photo') return renderPhoto();
+  if(state.screen === 'info') return renderInfo();
+  if(state.screen === 'sched') return renderSched();
+  if(state.screen === 'slideshow') return renderSlideshow();
+  if(state.screen === 'admin-list') return renderAdminList();
+  if(state.screen === 'admin-form') return renderAdminForm();
+}
+
+function eyeWatermark(size, top, left, opacity){
+  return `<svg class="eye-svg eye-mark" style="top:${top};left:${left};opacity:${opacity!==undefined?opacity:0.08}" width="${size}" height="${size*0.6}" viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">
+    <path d="M5,60 Q100,-10 195,60 Q100,130 5,60 Z"/>
+    <circle cx="100" cy="60" r="26"/>
+    <circle cx="100" cy="60" r="6" fill="var(--gold-soft)"/>
+    <line x1="100" y1="14" x2="100" y2="0"/>
+    <line x1="100" y1="106" x2="100" y2="120"/>
+    <line x1="54" y1="60" x2="40" y2="60"/>
+    <line x1="146" y1="60" x2="160" y2="60"/>
+  </svg>`;
+}
+
+/* ============================================================
+   LOOKUP SCREEN
+   ============================================================ */
+function renderLookup(){
+  app.innerHTML = `
+    <div class="screen deep">
+      <div class="lookup-wrap">
+        ${eyeWatermark(520,'8%','-8%',0.07)}
+        ${eyeWatermark(360,'62%','62%',0.06)}
+        <div class="lookup-card">
+          <h1 class="lookup-title serif">Quản Lý Hương Linh</h1>
+          <div class="lookup-eyebrow">Tra cứu bằng thẻ</div>
+          <p class="lookup-sub">Vui lòng nhập mã số ghi trên thẻ để xem thông tin, hình ảnh và lịch cúng của hương linh.</p>
+          <div class="card-input-row">
+            <input class="card-input" id="cardInput" placeholder="Ví dụ: HL-7QK2M" maxlength="20" autocomplete="off" autocapitalize="characters">
+          </div>
+          <button class="btn-primary" id="btnLookup" style="width:100%">${state.loading?'<span class="spinner"></span>Đang tra cứu...':'Tra cứu'}</button>
+          <div class="lookup-error">${esc(state.error)}</div>
+          <button class="btn-secondary" id="btnSlideshow">▶ Màn Hình Chính — Trình chiếu ảnh chơn linh</button>
+        </div>
+      </div>
+      <button class="admin-link" id="btnGoAdmin">Trang quản lý</button>
+    </div>
+  `;
+  const input = document.getElementById('cardInput');
+  input.focus();
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter') doLookup(); });
+  document.getElementById('btnLookup').addEventListener('click', doLookup);
+  document.getElementById('btnGoAdmin').addEventListener('click', async ()=>{
+    if(!adminUnlocked){
+      const pass = prompt('Nhập mật khẩu quản trị:');
+      if(pass === null) return;
+      if(pass !== ADMIN_PASSCODE){
+        showToast('Sai mật khẩu.');
+        return;
+      }
+      adminUnlocked = true;
+    }
+    state.screen='admin-list'; state.records = await loadAllRecords(); render();
+  });
+  document.getElementById('btnSlideshow').addEventListener('click', goSlideshow);
+}
+
+async function doLookup(){
+  const input = document.getElementById('cardInput');
+  const code = (input.value||'').trim();
+  if(!code){ state.error='Vui lòng nhập mã thẻ.'; render(); return; }
+  state.loading = true; state.error=''; render();
+  const rec = await getRecord(code);
+  state.loading = false;
+  if(!rec){
+    state.error = 'Không tìm thấy hương linh ứng với mã thẻ này.';
+    render();
+    return;
+  }
+  state.current = rec;
+  state.screen = 'menu';
+  render();
+}
+
+/* ============================================================
+   MENU SCREEN (after successful lookup)
+   ============================================================ */
+function renderMenu(){
+  const r = state.current;
+  app.innerHTML = `
+    <div class="screen deep">
+      ${eyeWatermark(480,'-4%','70%',0.05)}
+      <div class="menu-header">
+        ${r.photo ? `<img class="menu-avatar" src="${r.photo.data}">` : ''}
+        <div class="menu-name serif">${esc(r.hoTen||'(Chưa có tên)')}</div>
+        ${r.thanhDanh?`<div class="menu-thanhdanh">${esc(r.thanhDanh)}</div>`:''}
+        <div class="menu-dates">
+          ${r.ngayMatDuong?`Dương lịch: ${esc(r.ngayMatDuong)}`:''}${(r.ngayMatDuong&&r.ngayMatAm)?'  •  ':''}${r.ngayMatAm?`Âm lịch: ${esc(r.ngayMatAm)}`:''}
+        </div>
+      </div>
+      <div class="menu-grid">
+        <button class="menu-tile" data-go="photo"><span class="menu-tile-icon">🖼️</span><span class="menu-tile-label">Hình ảnh</span></button>
+        <button class="menu-tile" data-go="info"><span class="menu-tile-icon">📜</span><span class="menu-tile-label">Thông tin</span></button>
+        <button class="menu-tile" data-sched="cuu"><span class="menu-tile-icon">🕯️</span><span class="menu-tile-label">Lịch Cúng Cửu</span></button>
+        <button class="menu-tile" data-sched="tieu"><span class="menu-tile-icon">🪷</span><span class="menu-tile-label">Lịch Tiểu Tường</span></button>
+        <button class="menu-tile" data-sched="dai"><span class="menu-tile-icon">🏵️</span><span class="menu-tile-label">Lịch Đại Tường</span></button>
+      </div>
+      <button class="menu-back" id="btnBack">← Quay lại tra cứu</button>
+    </div>
+  `;
+  app.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click', ()=>{
+    state.screen = b.dataset.go; render();
+  }));
+  app.querySelectorAll('[data-sched]').forEach(b=>b.addEventListener('click', ()=>{
+    state.scheduleType = b.dataset.sched; state.screen='sched'; render();
+  }));
+  document.getElementById('btnBack').addEventListener('click', ()=>{
+    state.current=null; state.screen='lookup'; state.error=''; render();
+  });
+}
+
+/* ============================================================
+   PHOTO SCREEN (near full screen as requested)
+   ============================================================ */
+function renderPhoto(){
+  const r = state.current;
+  app.innerHTML = `
+    <div class="photo-screen">
+      <button class="close-btn" id="btnClose">✕</button>
+      <div class="photo-frame">
+        ${r.photo ? `<img src="${r.photo.data}">` : `<div class="no-photo">Chưa có hình ảnh được lưu.</div>`}
+      </div>
+      <div class="photo-caption">
+        <div class="nm serif">${esc(r.hoTen||'')}</div>
+        ${r.thanhDanh?`<div class="td">${esc(r.thanhDanh)}</div>`:''}
+      </div>
+    </div>
+  `;
+  document.getElementById('btnClose').addEventListener('click', ()=>{ state.screen='menu'; render(); });
+}
+
+/* ============================================================
+   INFO SCREEN
+   ============================================================ */
+function renderInfo(){
+  const r = state.current;
+  const rows = [
+    ['Họ và tên', r.hoTen],
+    ['Thánh Danh', r.thanhDanh],
+    ['Nhập môn tại', r.nhapMonTai],
+    ['Ngày mất (Âm lịch)', r.ngayMatAm],
+    ['Ngày mất (Dương lịch)', r.ngayMatDuong],
+    ['Mã thẻ', r.cardId],
+  ];
+  app.innerHTML = `
+    <div class="screen deep">
+      <button class="close-btn" id="btnClose">✕</button>
+      <div class="info-screen">
+        <div class="lookup-eyebrow">Thông Tin Hương Linh</div>
+        <h2 class="serif" style="margin:0;font-size:28px;color:var(--maroon);">${esc(r.hoTen||'')}</h2>
+        <table class="info-table">
+          ${rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v?esc(v):'<span style="color:var(--ink-soft)">— chưa có —</span>'}</td></tr>`).join('')}
+        </table>
+      </div>
+    </div>
+  `;
+  document.getElementById('btnClose').addEventListener('click', ()=>{ state.screen='menu'; render(); });
+}
+
+/* ============================================================
+   SCHEDULE SCREEN (Cúng Cửu / Tiểu Tường / Đại Tường)
+   ============================================================ */
+const SCHED_LABEL = { cuu:'Lịch Cúng Cửu', tieu:'Lịch Tiểu Tường', dai:'Lịch Đại Tường' };
+const SCHED_FIELD = { cuu:'lichCuu', tieu:'lichTieu', dai:'lichDai' };
+
+function dataUrlToBlobUrl(dataUrl, mime){
+  try{
+    const base64 = dataUrl.split(',')[1];
+    const byteString = atob(base64);
+    const arr = new Uint8Array(byteString.length);
+    for(let i=0;i<byteString.length;i++) arr[i] = byteString.charCodeAt(i);
+    const blob = new Blob([arr], { type: mime });
+    return URL.createObjectURL(blob);
+  }catch(e){ return null; }
+}
+
+function renderSched(){
+  const r = state.current;
+  const file = r[SCHED_FIELD[state.scheduleType]];
+  let body;
+  if(!file){
+    body = `<div class="sched-empty">Chưa có tệp lịch được tải lên cho mục này.</div>`;
+  } else if(file.mime === 'image/jpeg-pages' && Array.isArray(file.pages)){
+    body = file.pages.map((p,i)=>`<img class="sched-doc" style="margin-bottom:18px;" src="${p}">`).join('')
+      + (file.pages.length>1 ? `<div class="sched-empty" style="padding:6px 0 0;">Tài liệu có ${file.pages.length} trang</div>` : '');
+  } else if(file.mime === 'application/pdf'){
+    // Hồ sơ PDF cũ lưu trước khi có tính năng chuyển PDF sang ảnh — dùng blob URL dự phòng, không đảm bảo hiển thị được
+    const blobUrl = dataUrlToBlobUrl(file.data, 'application/pdf');
+    body = `<div class="sched-empty" style="margin-bottom:16px;">⚠️ Tệp này được tải lên trước khi có tính năng xem PDF trực tiếp, có thể không hiển thị được ở đây.<br>Vào <b>Trang quản lý → Sửa hồ sơ này → tải lại đúng tệp PDF đó</b> để chuyển sang dạng ảnh xem được chắc chắn.</div>`
+      + (blobUrl ? `<iframe class="sched-doc" src="${blobUrl}"></iframe>
+        <a class="sched-open-link" href="${blobUrl}" target="_blank" rel="noopener" download="${esc(file.name||'lich-cung.pdf')}">⬇ Nếu không thấy PDF ở trên, bấm vào đây để mở/tải tệp</a>` : '');
+  } else {
+    body = `<img class="sched-doc" src="${file.data}">`;
+  }
+  app.innerHTML = `
+    <div class="screen deep">
+      <button class="close-btn" id="btnClose">✕</button>
+      <div class="sched-screen">
+        <div class="lookup-eyebrow">${esc(r.hoTen||'')}</div>
+        <h2 class="serif" style="margin:4px 0 22px;color:var(--maroon);">${SCHED_LABEL[state.scheduleType]}</h2>
+        ${body}
+      </div>
+    </div>
+  `;
+  document.getElementById('btnClose').addEventListener('click', ()=>{ state.screen='menu'; render(); });
+}
+
+/* ============================================================
+   MÀN HÌNH CHÍNH — trình chiếu ảnh chơn linh toàn màn hình,
+   chạy tuần tự, dừng khi có tác động chuột hoặc chạm màn hình
+   ============================================================ */
+let slideState = { interval:null, exitArmTimeout:null, exitHandler:null };
+
+function clearSlideshowTimers(){
+  if(slideState.interval) clearInterval(slideState.interval);
+  if(slideState.exitArmTimeout) clearTimeout(slideState.exitArmTimeout);
+  if(slideState.exitHandler){
+    ['click','mousemove','touchstart','keydown'].forEach(type=>document.removeEventListener(type, slideState.exitHandler));
+  }
+  slideState = { interval:null, exitArmTimeout:null, exitHandler:null };
+}
+
+function exitSlideshow(){
+  clearSlideshowTimers();
+  state.screen = 'lookup';
+  state.error = '';
+  render();
+}
+
+async function goSlideshow(){
+  state.error = '';
+  const btn = document.getElementById('btnSlideshow');
+  if(btn) btn.textContent = 'Đang tải ảnh...';
+  const all = await loadAllRecords();
+  const withPhotos = all.filter(r=>r.photo);
+  if(withPhotos.length === 0){
+    state.error = 'Chưa có hình ảnh nào trong cơ sở dữ liệu để trình chiếu. Vui lòng thêm ảnh trong Trang quản lý trước.';
+    render();
+    return;
+  }
+  state.slideshowItems = withPhotos;
+  state.screen = 'slideshow';
+  render();
+}
+
+function renderSlideshow(){
+  clearSlideshowTimers();
+  const items = state.slideshowItems || [];
+  app.innerHTML = `
+    <div class="slide-screen" id="slideScreen">
+      <img id="slideA" class="slide-img layer">
+      <img id="slideB" class="slide-img layer">
+      <div class="slide-hint">Di chuyển chuột hoặc chạm màn hình để thoát</div>
+      <div class="slide-progress" id="slideProgress"></div>
+      <div class="slide-caption" id="slideCaption"></div>
+    </div>
+  `;
+  if(items.length === 0){ exitSlideshow(); return; }
+
+  let idx = 0;
+  let aIsVisible = false;
+  const elA = document.getElementById('slideA');
+  const elB = document.getElementById('slideB');
+  const caption = document.getElementById('slideCaption');
+  const progress = document.getElementById('slideProgress');
+
+  function showSlide(i){
+    const item = items[i];
+    const nextEl = aIsVisible ? elB : elA;
+    const prevEl = aIsVisible ? elA : elB;
+    nextEl.onload = ()=>{
+      nextEl.classList.add('visible');
+      prevEl.classList.remove('visible');
+      aIsVisible = !aIsVisible;
+    };
+    nextEl.src = item.photo.data;
+    caption.innerHTML = `<div class="nm serif">${esc(item.hoTen||'')}</div>${item.thanhDanh?`<div class="td">${esc(item.thanhDanh)}</div>`:''}`;
+    progress.textContent = `${i+1} / ${items.length}`;
+  }
+
+  showSlide(idx);
+
+  slideState.interval = setInterval(()=>{
+    idx = (idx+1) % items.length;
+    showSlide(idx);
+  }, 6000);
+
+  // đợi một chút trước khi bắt sự kiện thoát, tránh vị trí chuột hiện có kích hoạt ngay lập tức
+  slideState.exitArmTimeout = setTimeout(()=>{
+    slideState.exitHandler = ()=> exitSlideshow();
+    ['click','mousemove','touchstart','keydown'].forEach(type=>document.addEventListener(type, slideState.exitHandler));
+  }, 700);
+}
+
+/* ============================================================
+   ADMIN — LIST
+   ============================================================ */
+function renderAdminList(){
+  const q = (state.adminQuery||'').toLowerCase();
+  const filtered = state.records.filter(r=>
+    !q || (r.hoTen||'').toLowerCase().includes(q) || (r.cardId||'').toLowerCase().includes(q) || (r.thanhDanh||'').toLowerCase().includes(q)
+  );
+  app.innerHTML = `
+    <div class="admin-shell">
+      <div class="admin-top">
+        <div>
+          <h1 class="serif">Quản Lý Sổ Bộ</h1>
+          <div class="tag">${state.records.length} hương linh đã lưu</div>
+        </div>
+        <button class="link-btn" id="btnToLookup">Về màn hình tra cứu</button>
+      </div>
+      ${firebaseEnabled
+        ? `<div class="ok-banner">☁️ Đã kết nối Firebase — dữ liệu lưu vĩnh viễn, dùng chung được trên mọi thiết bị.</div>`
+        : usingFallback ? `<div class="fallback-banner">⚠️ Chưa cấu hình Firebase — dữ liệu chỉ được giữ tạm trong phiên làm việc này và sẽ mất khi tải lại trang. Xem hướng dẫn cấu hình Firebase để lưu vĩnh viễn.</div>` : ''}
+      <div class="admin-body">
+        <div class="toolbar">
+          <input class="search-input" id="searchInput" placeholder="Tìm theo tên, Thánh Danh hoặc mã thẻ..." value="${esc(state.adminQuery||'')}">
+          <button class="btn-add" id="btnNew">+ Thêm hương linh</button>
+          <button class="link-btn" id="btnExport">⬇ Xuất dữ liệu</button>
+          <button class="link-btn" id="btnImport">⬆ Nhập dữ liệu</button>
+          <input type="file" id="importFile" accept="application/json" style="display:none;">
+        </div>
+        ${filtered.length===0 ? `
+          <div class="empty-state">
+            <div class="big">🕯️</div>
+            <div>${state.records.length===0 ? 'Chưa có hồ sơ nào. Bấm "Thêm hương linh" để bắt đầu.' : 'Không tìm thấy kết quả phù hợp.'}</div>
+          </div>
+        ` : `
+          <div class="record-list">
+            ${filtered.map(r=>`
+              <div class="record-card">
+                ${r.photo ? `<img class="record-thumb" src="${r.photo.data}">` : `<div class="record-thumb"></div>`}
+                <div class="record-info">
+                  <div class="cd">${esc(r.cardId)}</div>
+                  <div class="nm serif">${esc(r.hoTen||'(chưa có tên)')}</div>
+                  <div class="td">${esc(r.thanhDanh||'')}</div>
+                  <div class="record-actions">
+                    <button class="mini-btn" data-edit="${esc(r.cardId)}">Sửa</button>
+                    <button class="mini-btn" data-view="${esc(r.cardId)}">Xem thẻ</button>
+                    <button class="mini-btn danger" data-del="${esc(r.cardId)}">Xóa</button>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      </div>
+    </div>
+  `;
+  document.getElementById('btnToLookup').addEventListener('click', ()=>{ state.screen='lookup'; state.error=''; render(); });
+  document.getElementById('btnNew').addEventListener('click', ()=>{
+    state.editingId = null;
+    state.draft = { cardId: genCardId(), hoTen:'', thanhDanh:'', nhapMonTai:'', ngayMatAm:'', ngayMatDuong:'', photo:null, lichCuu:null, lichTieu:null, lichDai:null };
+    state.formErrors = {};
+    state.screen = 'admin-form';
+    render();
+  });
+  document.getElementById('searchInput').addEventListener('input', e=>{
+    state.adminQuery = e.target.value; render();
+    document.getElementById('searchInput').focus();
+    document.getElementById('searchInput').selectionStart = document.getElementById('searchInput').selectionEnd = state.adminQuery.length;
+  });
+  document.getElementById('btnExport').addEventListener('click', async ()=>{
+    const all = await loadAllRecords();
+    const blob = new Blob([JSON.stringify(all, null, 2)], { type:'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'so-bo-huong-linh-sao-luu-' + new Date().toISOString().slice(0,10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url), 4000);
+    showToast('Đã xuất ' + all.length + ' hồ sơ ra tệp JSON.');
+  });
+  document.getElementById('btnImport').addEventListener('click', ()=>{
+    document.getElementById('importFile').click();
+  });
+  document.getElementById('importFile').addEventListener('change', async e=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    try{
+      const text = await new Promise((res,rej)=>{
+        const r = new FileReader();
+        r.onload = ()=>res(r.result);
+        r.onerror = ()=>rej(new Error('Không đọc được tệp.'));
+        r.readAsText(file);
+      });
+      const list = JSON.parse(text);
+      if(!Array.isArray(list)) throw new Error('Tệp JSON không đúng định dạng (cần là một danh sách hồ sơ).');
+      if(!confirm(`Nhập ${list.length} hồ sơ từ tệp này? Hồ sơ trùng mã thẻ sẽ bị ghi đè.`)) return;
+      let count = 0;
+      for(const rec of list){
+        if(!rec.cardId) continue;
+        await setRecord(rec.cardId, rec);
+        count++;
+      }
+      if(!firebaseEnabled){
+        const idx = await getIndex();
+        const merged = Array.from(new Set([...idx, ...list.map(r=>r.cardId.toUpperCase())]));
+        await setIndex(merged);
+      }
+      state.records = await loadAllRecords();
+      showToast(`Đã nhập ${count} hồ sơ.`);
+      render();
+    }catch(err){
+      showToast('Lỗi khi nhập: ' + (err && err.message ? err.message : 'tệp không hợp lệ'));
+    }
+  });
+  app.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click', async ()=>{
+    const rec = await getRecord(b.dataset.edit);
+    state.editingId = b.dataset.edit;
+    state.draft = JSON.parse(JSON.stringify(rec));
+    state.formErrors = {};
+    state.screen = 'admin-form';
+    render();
+  }));
+  app.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click', async ()=>{
+    const rec = await getRecord(b.dataset.view);
+    printCard(rec);
+  }));
+  app.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click', async ()=>{
+    if(!confirm('Xóa hồ sơ này khỏi sổ bộ? Hành động không thể hoàn tác.')) return;
+    const id = b.dataset.del;
+    try{
+      await deleteRecordKey(id);
+      if(!firebaseEnabled){
+        const idx = await getIndex();
+        await setIndex(idx.filter(x=>x.toUpperCase()!==id.toUpperCase()));
+      }
+      state.records = await loadAllRecords();
+      showToast('Đã xóa hồ sơ.');
+    }catch(err){
+      showToast('Lỗi khi xóa: ' + (err && err.message ? err.message : 'không xác định'));
+    }
+    render();
+  }));
+}
+
+function printCard(rec){
+  const holder = document.getElementById('print-card');
+  holder.innerHTML = `
+    <div style="font-size:11px;letter-spacing:0.2em;color:#7B2E2E;text-transform:uppercase;margin-bottom:8px;">Sổ Bộ Hương Linh</div>
+    <div style="font-size:18px;margin-bottom:4px;">${esc(rec.hoTen||'')}</div>
+    <div style="font-size:12px;color:#666;margin-bottom:14px;">${esc(rec.thanhDanh||'')}</div>
+    <div id="qr-target" style="display:flex;justify-content:center;margin-bottom:12px;"></div>
+    <div style="font-size:14px;letter-spacing:0.1em;">${esc(rec.cardId)}</div>
+  `;
+  holder.classList.add('show');
+  new QRCode(document.getElementById('qr-target'), { text: rec.cardId, width:140, height:140 });
+  setTimeout(()=>{
+    window.print();
+    holder.classList.remove('show');
+  }, 200);
+}
+
+/* ============================================================
+   ADMIN — FORM (add / edit)
+   ============================================================ */
+function uploadBoxHtml(id, label, current, isPhoto){
+  let preview = '';
+  if(current){
+    if(current.mime === 'image/jpeg-pages' && Array.isArray(current.pages)){
+      preview = `<img src="${current.pages[0]}"><div class="doc-chip">📄 ${current.pages.length} trang (từ PDF)</div><button type="button" class="remove-file" data-remove="${id}">Xóa tệp</button>`;
+    } else if(current.mime === 'application/pdf'){
+      preview = `<div class="doc-chip">📄 ${esc(current.name||'tệp PDF')}</div><button type="button" class="remove-file" data-remove="${id}">Xóa tệp</button>`;
+    } else {
+      preview = `<img src="${current.data}"><button type="button" class="remove-file" data-remove="${id}">Xóa tệp</button>`;
+    }
+  }
+  return `
+    <div class="field">
+      <label>${label}</label>
+      <div class="upload-box">
+        <div class="up-txt">${current ? 'Bấm để thay tệp khác' : (isPhoto ? 'Bấm để tải ảnh chân dung lên' : 'Bấm để tải ảnh hoặc PDF lên')}</div>
+        <input type="file" accept="${isPhoto?'image/*':'image/*,application/pdf'}" data-upload="${id}">
+      </div>
+      ${preview ? `<div class="upload-preview">${preview}</div>` : ''}
+    </div>
+  `;
+}
+
+function renderAdminForm(){
+  const d = state.draft;
+  const fe = state.formErrors;
+  app.innerHTML = `
+    <div class="admin-shell">
+      <div class="admin-top">
+        <div>
+          <h1 class="serif">${state.editingId ? 'Sửa hồ sơ' : 'Thêm hương linh mới'}</h1>
+          <div class="tag">Mã thẻ dùng để tra cứu tại màn hình chính</div>
+        </div>
+        <button class="link-btn" id="btnCancelTop">Đóng</button>
+      </div>
+      <div class="form-wrap">
+
+        <div class="seal-wrap">
+          <div class="seal-code">${esc(d.cardId)}</div>
+          <div class="seal-name">Mã thẻ — dùng thẻ vật lý ghi mã này, hoặc in kèm mã QR</div>
+        </div>
+
+        <div class="field">
+          <label>Mã thẻ</label>
+          <input type="text" id="f-cardId" value="${esc(d.cardId)}" class="${fe.cardId?'field-error':''}">
+          ${fe.cardId?`<div class="err-text">${esc(fe.cardId)}</div>`:'<div class="field-hint">Có thể sửa lại mã theo ý muốn, miễn là không trùng với hồ sơ khác.</div>'}
+        </div>
+
+        <div class="field">
+          <label>Họ và tên</label>
+          <input type="text" id="f-hoTen" value="${esc(d.hoTen)}" class="${fe.hoTen?'field-error':''}" placeholder="Nguyễn Văn A">
+          ${fe.hoTen?`<div class="err-text">${esc(fe.hoTen)}</div>`:''}
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label>Thánh Danh</label>
+            <input type="text" id="f-thanhDanh" value="${esc(d.thanhDanh)}" placeholder="...">
+          </div>
+          <div class="field">
+            <label>Nhập môn tại</label>
+            <input type="text" id="f-nhapMonTai" value="${esc(d.nhapMonTai)}" placeholder="Thánh Thất...">
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label>Ngày mất (Âm lịch)</label>
+            <input type="text" id="f-ngayMatAm" value="${esc(d.ngayMatAm)}" placeholder="VD: 12 tháng 8 năm Giáp Thìn">
+          </div>
+          <div class="field">
+            <label>Ngày mất (Dương lịch)</label>
+            <input type="date" id="f-ngayMatDuong" value="${esc(d.ngayMatDuong)}">
+          </div>
+        </div>
+
+        ${uploadBoxHtml('photo','Ảnh chân dung (hiển thị gần toàn màn hình)', d.photo, true)}
+        ${uploadBoxHtml('lichCuu','Lịch Cúng Cửu', d.lichCuu, false)}
+        ${uploadBoxHtml('lichTieu','Lịch Tiểu Tường', d.lichTieu, false)}
+        ${uploadBoxHtml('lichDai','Lịch Đại Tường', d.lichDai, false)}
+
+        <div class="form-actions">
+          <button class="btn-save" id="btnSave">${state.loading?'<span class="spinner"></span>Đang lưu...':'Lưu hồ sơ'}</button>
+          <button class="btn-cancel" id="btnCancel">Hủy</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('btnCancelTop').addEventListener('click', backToList);
+  document.getElementById('btnCancel').addEventListener('click', backToList);
+
+  ['cardId','hoTen','thanhDanh','nhapMonTai','ngayMatAm','ngayMatDuong'].forEach(k=>{
+    document.getElementById('f-'+k).addEventListener('input', e=>{ d[k] = e.target.value; });
+  });
+
+  app.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click', ()=>{
+    d[b.dataset.remove] = null;
+    render();
+  }));
+
+  app.querySelectorAll('[data-upload]').forEach(inp=>inp.addEventListener('change', async e=>{
+    const key = inp.dataset.upload;
+    const file = e.target.files[0];
+    if(!file) return;
+    const box = inp.closest('.upload-box');
+    const txt = box ? box.querySelector('.up-txt') : null;
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name||'');
+    if(txt) txt.textContent = isPdf ? 'Đang xử lý PDF (có thể mất vài giây)...' : (firebaseEnabled ? 'Đang tải lên...' : 'Đang xử lý ảnh...');
+    try{
+      const result = await handleUpload(file, key==='photo', d.cardId);
+      d[key] = result;
+      render();
+    }catch(err){
+      showToast(err.message || 'Không thể tải tệp lên');
+      render();
+    }
+  }));
+
+  document.getElementById('btnSave').addEventListener('click', saveDraft);
+}
+
+function backToList(){
+  state.screen = 'admin-list';
+  state.draft = null;
+  render();
+}
+
+async function saveDraft(){
+  const d = state.draft;
+  const errors = {};
+  if(!d.cardId || !d.cardId.trim()) errors.cardId = 'Vui lòng nhập mã thẻ.';
+  if(!d.hoTen || !d.hoTen.trim()) errors.hoTen = 'Vui lòng nhập họ và tên.';
+
+  if(!errors.cardId){
+    const normalized = d.cardId.trim().toUpperCase();
+    const isEditingSame = normalized === (state.editingId||'').toUpperCase();
+    if(!isEditingSame){
+      const existing = await getRecord(normalized);
+      if(existing) errors.cardId = 'Mã thẻ này đã được dùng cho hồ sơ khác.';
+    }
+  }
+
+  if(Object.keys(errors).length){
+    state.formErrors = errors;
+    render();
+    return;
+  }
+
+  state.loading = true; render();
+
+  const newCardId = d.cardId.trim().toUpperCase();
+  d.cardId = newCardId;
+
+  try{
+    if(!firebaseEnabled){
+      const payloadSize = JSON.stringify(d).length;
+      if(payloadSize > 4.6*1024*1024){
+        throw new Error('Hồ sơ quá nặng (ảnh/tệp lịch quá lớn). Vui lòng dùng ảnh nhỏ hơn hoặc bớt tệp đính kèm.');
+      }
+    }
+
+    // nếu đổi mã thẻ khi sửa, xóa hồ sơ cũ
+    if(state.editingId && state.editingId.toUpperCase() !== newCardId){
+      await deleteRecordKey(state.editingId);
+    }
+
+    await setRecord(newCardId, d);
+
+    if(!firebaseEnabled){
+      // chế độ dự phòng cần tự quản lý danh sách mã thẻ (Firestore thì không cần, đọc thẳng từ collection)
+      const idx = await getIndex();
+      const withoutOld = idx.filter(id => id.toUpperCase() !== (state.editingId||'').toUpperCase());
+      if(!withoutOld.some(id=>id.toUpperCase()===newCardId)) withoutOld.push(newCardId);
+      await setIndex(withoutOld);
+    }
+
+    state.loading = false;
+    state.records = await loadAllRecords();
+    showToast(usingFallback ? 'Đã lưu (chỉ tạm trong phiên làm việc này).' : 'Đã lưu hồ sơ.');
+    backToList();
+  }catch(err){
+    state.loading = false;
+    showToast('Lỗi khi lưu: ' + (err && err.message ? err.message : 'không xác định'));
+    render();
+  }
+}
+
+/* ---------------- init ---------------- */
+render();
+</script>
+</body>
+</html>
